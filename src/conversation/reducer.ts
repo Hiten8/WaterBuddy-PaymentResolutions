@@ -43,6 +43,7 @@ export type ConversationState = Step & {
 };
 
 export type ConversationEvent =
+  | { type: 'goBack' }
   | { type: 'chooseLanguage'; language: Lang }
   | { type: 'chooseConsent'; allowVoice: boolean }
   | { type: 'enterAccount'; id: string }
@@ -59,6 +60,17 @@ export type ConversationEvent =
   | { type: 'retrySubmission' };
 
 export const initialState: ConversationState = { step: 'language', answers: {} };
+
+const previousStep: Partial<Record<Step['step'], EditableAnswer | 'billCheck'>> = {
+  consent: 'language',
+  account: 'consent',
+  confirmAccount: 'account',
+  problem: 'account',
+  reading: 'problem',
+  billCheck: 'reading',
+  statement: 'billCheck',
+  review: 'statement',
+};
 
 const categoryEnglish: Record<Category, string> = {
   high_bill: 'High bill',
@@ -108,6 +120,14 @@ export function conversationReducer(
   const { answers, editing, step } = state;
 
   switch (event.type) {
+    case 'goBack': {
+      const previous = previousStep[step];
+      if (!previous) return state;
+      if (step === 'confirmAccount') return { step: 'account', answers, editing };
+      if (editing) return toReview(answers);
+      if (previous === 'billCheck') return toBillCheck(answers);
+      return { step: previous, answers };
+    }
     case 'chooseLanguage': {
       if (step !== 'language') return state;
       const updated = { ...answers, language: event.language };

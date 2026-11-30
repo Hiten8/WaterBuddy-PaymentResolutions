@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color: #13283a;
+    background: #f2f5f8;
+    font-family: system-ui, sans-serif;
+    font-size: 100%;
+    font-synthesis: none;
+  }
+
+  body {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.5;
+  }
+
+  button {
+    @apply rounded-xl border px-5 py-3 text-left font-semibold;
+    min-height: 56px;
+    max-width: 100%;
+    border-color: #9eb2c1;
+    background: #fff;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    transition: background-color 180ms, border-color 180ms;
+  }
+
+  button:hover:not(:disabled) {
+    background: #eaf3f8;
+    border-color: #2b556c;
+  }
+
+  button:disabled {
+    background: #f2f5f8;
+    color: #4e6576;
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 3px solid #1d659e;
+    outline-offset: 3px;
+  }
+
+  a {
+    @apply font-semibold underline underline-offset-4;
+    color: #0b5466;
+  }
+
+  input,
+  textarea {
+    @apply w-full rounded-xl border px-4 py-3;
+    min-height: 56px;
+    border-color: #758e9f;
+    background: #fff;
+  }
+
+  textarea { resize: vertical; }
+  label { font-weight: 650; }
+  form { @apply grid gap-4; }
+  form button { justify-self: start; }
+}
+
+@layer components {
+  .site-header {
+    color: #fff;
+    background: #122a3e;
+  }
+
+  .header-inner,
+  .page {
+    width: min(100%, 75rem);
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 3rem);
+  }
+
+  .header-inner {
+    @apply flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4;
+  }
+
+  .brand { font-weight: 750; }
+  .mode { color: #c6e0e8; font-size: 1rem; }
+
+  .page { padding-block: clamp(1rem, 4vw, 3rem); }
+
+  .demo-notice {
+    @apply mb-5 rounded-xl border px-4 py-3;
+    border-color: #c2d7dc;
+    color: #163d49;
+    background: #e8f3f3;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
+  .layout {
+    @apply mx-auto grid items-start gap-6;
+    max-width: 43rem;
+  }
+
+  .card,
+  .progress {
+    @apply min-w-0 rounded-2xl;
+    padding: clamp(1rem, 3.4vw, 2.5rem);
+    overflow-wrap: anywhere;
+  }
+
+  .card {
+    @apply flex flex-col items-start gap-5 border;
+    border-color: #d4dee5;
+    background: #fff;
+    box-shadow: 0 10px 30px #18354c0c;
+  }
+
+  .card form { width: 100%; }
+
+  .step {
+    color: #195969;
+    font-size: 1rem;
+    font-weight: 750;
+  }
+
+  .card h1 {
+    font-size: clamp(1.85rem, 5vw, 3rem);
+    font-weight: 750;
+    letter-spacing: -.035em;
+    line-height: 1.12;
+  }
+
+  .primary {
+    border-color: #0e5864;
+    color: #fff;
+    background: #0e5864;
+  }
+
+  .primary:hover:not(:disabled) {
+    border-color: #103e4a;
+    background: #103e4a;
+  }
+
+  .choices,
+  .account-grid {
+    @apply grid w-full gap-3;
+  }
+
+  .choices[hidden] { display: none; }
+  .languages, .actions { @apply flex flex-wrap gap-3; }
+  .languages button { flex: 1 1 7rem; }
+  .account-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .account-grid button { font-variant-numeric: tabular-nums; }
+
+  .number {
+    color: #114957;
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 750;
+  }
+
+  .reference { letter-spacing: .04em; }
+  .back { border-color: transparent; color: #244a63; }
+  .comparison { @apply grid w-full gap-4; }
+  .bill-label { @apply flex flex-wrap justify-between gap-x-4; }
+  .bar-track { @apply mt-2 h-3 overflow-hidden rounded-full; background: #e4edf2; }
+  .bar { @apply h-full rounded-full; background: #0e5864; }
+  .comparison > :last-child .bar { background: #647e91; }
+
+  .notice,
+  .draft {
+    @apply grid w-full gap-2 rounded-xl border p-4;
+    border-color: #d6e1e8;
+    background: #f3f7fa;
+  }
+
+  .notice { border-color: #e1cf98; background: #fff8e8; }
+  .statement { white-space: pre-wrap; }
+
+  .progress {
+    display: none;
+    color: #e6eef4;
+    background: #122a3e;
+  }
+
+  .progress h2 { color: #fff; font-size: 1.25rem; font-weight: 750; }
+  .progress ol { @apply mt-4 grid gap-2; }
+
+  .progress li {
+    @apply flex items-center gap-3 rounded-lg px-2 py-1;
+    font-size: 1rem;
+  }
+
+  .progress li span {
+    @apply grid h-7 w-7 shrink-0 place-items-center rounded-full;
+    border: 1px solid #7597a9;
+    font-size: .875rem;
+  }
+
+  .progress [aria-current] { color: #fff; background: #245468; font-weight: 750; }
+  .progress [data-complete="true"] span { color: #122a3e; background: #bce9de; }
+  .progress-answers { @apply mt-6 border-t pt-5; border-color: #648297; }
+  .progress-answers dl { @apply mt-3 grid gap-3; }
+  .progress-answers dt { color: #c6e0e8; font-size: 1rem; }
+}
+
+@media (min-width: 1024px) {
+  .layout { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); max-width: none; }
+  .progress { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
