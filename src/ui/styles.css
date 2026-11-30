@@ -157,6 +157,15 @@
   }
 
   .reference { letter-spacing: .04em; }
+  .voice-controls { @apply grid w-full gap-3 border-t pt-4; border-color: #d4dee5; }
+  .voice-feedback { @apply grid gap-2; }
+  .voice-feedback p:empty { display: none; }
+  .voice-mic[data-active="true"] { background: #753539; border-color: #753539; }
+  .number-pad { width: 100%; }
+  .number-pad summary { padding-block: .75rem; cursor: pointer; }
+  .number-pad output { display: block; margin-block: .5rem; }
+  .number-pad-grid { @apply grid grid-cols-3 gap-2; max-width: 28rem; }
+  .number-pad-grid button { padding-inline: .5rem; text-align: center; }
   .back { border-color: transparent; color: #244a63; }
   .comparison { @apply grid w-full gap-4; }
   .bill-label { @apply flex flex-wrap justify-between gap-x-4; }
@@ -199,6 +208,20 @@
   .progress-answers { @apply mt-6 border-t pt-5; border-color: #648297; }
   .progress-answers dl { @apply mt-3 grid gap-3; }
   .progress-answers dt { color: #c6e0e8; font-size: 1rem; }
+}
+
+@media (max-width: 767px) {
+  .page-with-mic { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  .voice-mic {
+    position: fixed;
+    z-index: 1;
+    inset-inline: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    width: min(24rem, calc(100% - 2rem));
+    margin-inline: auto;
+    text-align: center;
+    box-shadow: 0 4px 20px #18354c40;
+  }
 }
 
 @media (min-width: 1024px) {

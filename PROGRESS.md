@@ -9,9 +9,13 @@
 - The in-memory mock gateway issues incrementing demo references and supports retry with the confirmed draft intact. For a one-time simulated failure, open `/?demo=1&fail=1`.
 - `npm test` passed 19 unit tests and 8 Playwright tests. The English flow reached a demo reference at 360, 768, 1440, and 1920 px and passed the layout, keyboard, retry, estimate, and no external request checks. `npm run build` passed.
 - Run `npm run dev` to open the demo locally. On a fresh setup, run `npx playwright install chromium` before running the browser tests.
+- Implemented M3 English voice input and read-back, with captions, voice commands, explicit tap consent and tap fallback. Browser-managed recognition may process microphone audio remotely after consent.
+- Open `/?demo=1&scripted=1` and choose **Use scripted voice** to demo without microphone access. The scripted flow reached `DEMO-2026-0001` without requests to another origin.
+- `npm test` passed 32 unit tests and 12 Playwright tests, including microphone denial, two unrecognised answers, and explicit spoken confirmation. `npm run build` passed.
 
 ## Pending
-- M3–M5 remain pending.
+- M3 sign-off requires a manual desktop Chrome run using the live microphone.
+- M4–M5 remain pending.
 
 ## Known issues
-- M3 needs a decision on whether consent permits browser speech services that may process audio remotely.
+- None identified in automated checks.

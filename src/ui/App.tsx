@@ -9,9 +9,12 @@ import {
   type EditableAnswer,
 } from '../conversation/reducer';
 import { sampleAccounts } from '../data/sampleAccounts';
+import { hazard, type VoiceAction } from '../conversation/voiceTurn';
 import type { DiagnosisResult } from '../diagnosis/diagnose';
 import type { ComplaintGateway } from '../gateway/mockGateway';
-import { categories, diagnosisReasons, editableLabels, title } from '../locales/en';
+import { categories, diagnosisReasons, editableLabels, title, voiceConsent } from '../locales/en';
+import { NumberPad } from './NumberPad';
+import { useVoice } from './useVoice';
 
 const steps = ['Start', 'Consent', 'Account', 'Issue', 'Meter', 'Bill check', 'Statement', 'Review', 'Reference'];
 const stepIndex: Record<ConversationState['step'], number> = {
@@ -19,8 +22,17 @@ const stepIndex: Record<ConversationState['step'], number> = {
   billCheck: 5, statement: 6, review: 7, submitting: 7, submissionFailed: 7, done: 8,
 };
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
-const hazard = /\b(?:sparks?|sparking|(?:fallen|downed) (?:power lines?|wires?)|shocks?|shocked|electrocut(?:ed|ion))\b/i;
 const editableAnswers = Object.keys(editableLabels) as EditableAnswer[];
+const voiceHints: Partial<Record<ConversationState['step'], string>> = {
+  account: 'Say the ten digits of a sample account.',
+  confirmAccount: 'Say yes or no.',
+  problem: 'Say high bill, wrong meter reading, or something else.',
+  reading: 'Say the meter reading or say skip.',
+  billCheck: 'Say continue when you’re ready.',
+  statement: 'Describe what happened in your own words.',
+  review: 'Say yes, no, or change.',
+  submissionFailed: 'Say retry or use the retry button.',
+};
 
 function BillCheck({ diagnosis }: { diagnosis: DiagnosisResult }) {
   const maximum = Math.max(diagnosis.currentAmount, diagnosis.averageAmount);
@@ -89,8 +101,8 @@ function Progress({ state }: { state: ConversationState }) {
   );
 }
 
-export function App({ gateway }: { gateway: ComplaintGateway }) {
-  const [state, dispatch] = useReducer(
+export function App({ gateway, scripted = false }: { gateway: ComplaintGateway; scripted?: boolean }) {
+  const [state, dispatchState] = useReducer(
     (current: ConversationState, event: ConversationEvent | { type: 'restart' }) =>
       event.type === 'restart' ? initialState : conversationReducer(current, event),
     initialState,
@@ -100,6 +112,8 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
   const step = safety ? 'safety' : state.step;
+  const voice = useVoice(state, safety, scripted, handleVoice);
+  const micActive = voice.turn.phase === 'listening' || voice.turn.phase === 'processing';
 
   useEffect(() => {
     if (firstRender.current) {
@@ -113,11 +127,44 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
     if (state.step !== 'submitting') return;
     let active = true;
     gateway.submit(state.draft).then(
-      ({ reference }) => { if (active) dispatch({ type: 'submissionSucceeded', reference }); },
-      () => { if (active) dispatch({ type: 'submissionFailed' }); },
+      ({ reference }) => { if (active) dispatchState({ type: 'submissionSucceeded', reference }); },
+      () => { if (active) dispatchState({ type: 'submissionFailed' }); },
     );
     return () => { active = false; };
   }, [gateway, state]);
+
+  function dispatch(event: ConversationEvent | { type: 'restart' }) {
+    voice.stop();
+    dispatchState(event);
+    if ((event.type === 'chooseLanguage' && !state.editing) ||
+        (event.type === 'change' && event.answer === 'consent') ||
+        (event.type === 'goBack' && state.step === 'account' && !state.editing)) {
+      voice.announceConsent();
+    }
+  }
+
+  function handleVoice(action: VoiceAction) {
+    if ('type' in action) {
+      setChanging(false);
+      dispatch(action);
+    } else {
+      switch (action.command) {
+        case 'go back':
+          setChanging(false);
+          dispatch({ type: 'goBack' });
+          break;
+        case 'start over':
+          restart();
+          break;
+        case 'change':
+          setChanging(true);
+          break;
+        case 'hazard':
+          setSafety(true);
+          break;
+      }
+    }
+  }
 
   function restart() {
     setChanging(false);
@@ -127,6 +174,7 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
 
   function enterStatement(statement: string) {
     if (hazard.test(statement)) {
+      voice.stop();
       setSafety(true);
       return;
     }
@@ -158,8 +206,16 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
     case 'consent':
       content = (
         <>
-          <p>This version uses tap and keyboard controls.</p>
-          <button type="button" className="primary" onClick={() => dispatch({ type: 'chooseConsent', allowVoice: false })}>Continue without voice</button>
+          <p>{scripted ? 'Scripted mode uses sample speech. It does not use your microphone.' : voiceConsent}</p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => dispatch({ type: 'chooseConsent', allowVoice: false })}>Continue without voice</button>
+            {voice.available && (
+              <button type="button" onClick={() => dispatch({ type: 'chooseConsent', allowVoice: true })}>
+                {scripted ? 'Use scripted voice' : 'Allow voice'}
+              </button>
+            )}
+          </div>
+          {!voice.available && <p>Voice input is unavailable in this browser. Use the buttons or keyboard.</p>}
         </>
       );
       break;
@@ -167,11 +223,13 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
       content = (
         <>
           <p>Use a sample account from this list.</p>
+          {state.error === 'unknownAccount' && <p role="alert">Choose one of the sample accounts.</p>}
           <div className="account-grid">
             {sampleAccounts.map(({ id }) => (
               <button key={id} type="button" onClick={() => dispatch({ type: 'enterAccount', id })}>{id}</button>
             ))}
           </div>
+          {voice.enabled && <NumberPad label="Enter a sample account number" length={10} onAnswer={(id) => dispatch({ type: 'enterAccount', id })} />}
         </>
       );
       break;
@@ -197,15 +255,18 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
       break;
     case 'reading':
       content = (
-        <form onSubmit={submitReading}>
-          <label htmlFor="reading">Sample meter reading (optional)</label>
-          <input id="reading" name="reading" inputMode="numeric" pattern="[0-9]+" required defaultValue={state.answers.reportedReading} />
-          {state.error === 'invalidReading' && <p role="alert">Enter a valid whole number.</p>}
-          <div className="actions">
-            <button type="submit" className="primary">Use reading</button>
-            <button type="button" onClick={() => dispatch({ type: 'enterReading', reading: 'skip' })}>Skip reading</button>
-          </div>
-        </form>
+        <>
+          <form onSubmit={submitReading}>
+            <label htmlFor="reading">Sample meter reading (optional)</label>
+            <input id="reading" name="reading" inputMode="numeric" pattern="[0-9]+" required defaultValue={state.answers.reportedReading} />
+            {state.error === 'invalidReading' && <p role="alert">Enter a valid whole number.</p>}
+            <div className="actions">
+              <button type="submit" className="primary">Use reading</button>
+              <button type="button" onClick={() => dispatch({ type: 'enterReading', reading: 'skip' })}>Skip reading</button>
+            </div>
+          </form>
+          {voice.enabled && <NumberPad label="Enter a meter reading" onAnswer={(reading) => dispatch({ type: 'enterReading', reading: Number(reading) })} />}
+        </>
       );
       break;
     case 'billCheck':
@@ -285,10 +346,10 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
       <header className="site-header">
         <div className="header-inner">
           <span className="brand">Electricity Bill Help</span>
-          <span className="mode">English · Tap mode</span>
+          <span className="mode">English · {voice.enabled ? (scripted ? 'Scripted mode' : 'Voice mode') : 'Tap mode'}</span>
         </div>
       </header>
-      <div className="page">
+      <div className={voice.canListen ? 'page page-with-mic' : 'page'}>
         <div className="demo-notice">Demo. Not affiliated with BESCOM. Nothing is submitted.</div>
         <div className="layout">
           <main className="card" aria-labelledby="question">
@@ -300,6 +361,33 @@ export function App({ gateway }: { gateway: ComplaintGateway }) {
                 <button type="button" onClick={restart}>Start over</button>
               </>
             ) : content}
+            {(step === 'consent' || (voice.enabled && voice.prompt)) && (
+              <section className="voice-controls" aria-label="Voice controls">
+                {voice.canListen && voiceHints[state.step] && <p id="voice-hint">{voiceHints[state.step]}</p>}
+                <div className="voice-feedback">
+                  <p role="status">{voice.turn.phase === 'idle' ? '' : {
+                    listening: 'Listening…', processing: 'Processing…', speaking: 'Speaking…',
+                  }[voice.turn.phase]}</p>
+                  <p aria-live="polite">{voice.turn.caption && <>Heard: {voice.turn.caption}</>}</p>
+                  {voice.turn.message && <p role="status">{voice.turn.message}</p>}
+                  {voice.noOutput && !voice.muted && <p>Spoken prompts are unavailable. Follow the text on screen.</p>}
+                </div>
+                <div className="actions">
+                  {voice.canListen && (
+                    <button
+                      type="button" className="primary voice-mic"
+                      data-active={micActive} aria-pressed={micActive}
+                      aria-describedby={voiceHints[state.step] ? 'voice-hint' : undefined}
+                      onClick={voice.toggleMic}
+                    >
+                      <span aria-hidden="true">{micActive ? '■' : '●'}</span> {micActive ? 'Stop microphone' : 'Start microphone'}
+                    </button>
+                  )}
+                  <button type="button" onClick={voice.repeat} disabled={voice.muted}>Repeat</button>
+                  <button type="button" onClick={voice.toggleMute} aria-pressed={voice.muted}>Mute speech</button>
+                </div>
+              </section>
+            )}
             {step !== 'safety' && stepIndex[state.step] > 0 && state.step !== 'done' &&
               state.step !== 'submitting' && state.step !== 'submissionFailed' && (
               <button type="button" className="back" onClick={() => {
