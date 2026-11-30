@@ -1,0 +1,44 @@
+[
+  {
+    "id": "1000000001",
+    "billMonth": "2026-11",
+    "previousReading": 5000,
+    "current": { "units": 420, "days": 30 },
+    "history": [{ "units": 150 }, { "units": 160 }, { "units": 155 }, { "units": 145 }, { "units": 150 }, { "units": 160 }]
+  },
+  {
+    "id": "1000000002",
+    "billMonth": "2026-11",
+    "previousReading": 5000,
+    "current": { "units": 600, "days": 30 },
+    "history": [{ "units": 140 }, { "units": 150 }, { "units": 160 }, { "units": 150 }, { "units": 140 }, { "units": 160 }]
+  },
+  {
+    "id": "1000000003",
+    "billMonth": "2026-11",
+    "previousReading": 5000,
+    "current": { "units": 300, "days": 30 },
+    "history": [{ "units": 200 }, { "units": 210 }, { "units": 190 }, { "units": 200 }, { "units": 200 }, { "units": 100, "estimated": true }]
+  },
+  {
+    "id": "1000000004",
+    "billMonth": "2026-11",
+    "previousReading": 5000,
+    "current": { "units": 225, "days": 45 },
+    "history": [{ "units": 150 }, { "units": 150 }, { "units": 150 }, { "units": 150 }, { "units": 150 }, { "units": 150 }]
+  },
+  {
+    "id": "1000000005",
+    "billMonth": "2026-11",
+    "previousReading": 5000,
+    "current": { "units": 155, "days": 30 },
+    "history": [{ "units": 150 }, { "units": 160 }, { "units": 140 }, { "units": 150 }, { "units": 155 }, { "units": 145 }]
+  },
+  {
+    "id": "1000000006",
+    "billMonth": "2026-11",
+    "previousReading": 5000,
+    "current": { "units": 400, "days": 30 },
+    "history": [{ "units": 150 }, { "units": 160 }]
+  }
+]
