@@ -90,6 +90,7 @@ export const hi = {
     progress: 'आपकी प्रगति', progressSteps: 'शिकायत के चरण', draft: 'शिकायत का मसौदा', answers: 'अब तक के जवाब',
     voiceControls: 'आवाज़ के बटन', listening: 'सुन रहे हैं…', processing: 'जवाब समझ रहे हैं…', speaking: 'बोल रहे हैं…',
     heard: 'सुना: {caption}', noOutput: 'आवाज़ में निर्देश उपलब्ध नहीं हैं। स्क्रीन पर दिए गए निर्देश पढ़ें।',
+    replay: 'डेमो संदर्भ फिर से सुनें',
     startMic: 'माइक्रोफ़ोन चालू करें', stopMic: 'माइक्रोफ़ोन बंद करें', repeat: 'दोहराएँ', mute: 'आवाज़ बंद करें',
   },
   feedback: {

@@ -4,8 +4,14 @@ import { App } from './ui/App';
 import './ui/styles.css';
 
 const params = new URLSearchParams(window.location.search);
-const gateway = new MockGateway({ failFirst: params.get('demo') === '1' && params.get('fail') === '1' });
+const demo = params.get('demo') === '1';
+const failSubmission = demo && params.get('fail') === '1';
+const gateway = new MockGateway({ failFirst: failSubmission });
 
-const scripted = params.get('demo') === '1' && params.get('scripted') === '1';
-
-createRoot(document.getElementById('root')!).render(<App gateway={gateway} scripted={scripted} />);
+createRoot(document.getElementById('root')!).render(
+  <App gateway={gateway} demo={demo ? {
+    scripted: params.get('scripted') === '1',
+    failSubmission,
+    setSubmissionFailure: (fail) => gateway.setSubmissionFailure(fail),
+  } : undefined} />,
+);

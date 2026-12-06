@@ -115,6 +115,71 @@ test('microphone denial leaves the full tap flow available', async ({ page }) =>
   await expect(page.getByText('DEMO-2026-0001')).toBeVisible();
 });
 
+test('the demo panel configures scripted speech, simulated denial, and one failed submission', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await mockRecognition(page, []);
+  await page.goto('/');
+  await expect(page.getByText('Demo panel', { exact: true })).toHaveCount(0);
+  await page.goto('/?demo=1');
+  const panel = page.getByText('Demo panel', { exact: true });
+  const scripted = page.getByRole('checkbox', { name: 'Scripted voice' });
+  const gatewayFailure = page.getByRole('checkbox', { name: 'Fail the next demo submission' });
+  await panel.click();
+  await page.getByLabel('Demo sample account').selectOption('1000000004');
+  await scripted.check();
+  await gatewayFailure.check();
+  await start(page, 'Use scripted voice');
+  await expect(scripted).toBeDisabled();
+
+  await panel.focus();
+  await page.keyboard.press('Space');
+  await expect(scripted).toBeHidden();
+  await expect(page.getByText(/Heard:/)).toHaveCount(0);
+  await mic(page).click();
+  await expect(heading(page, 'Is this the right account?')).toBeVisible();
+  await expect(page.locator('.number')).toHaveText('1000000004');
+  await button(page, 'No, choose again').click();
+  await panel.click();
+  await page.getByRole('checkbox', { name: 'Simulate microphone denial' }).check();
+  await mic(page).click();
+  await expect(page.getByText(/Microphone access was denied/)).toBeVisible();
+  await button(page, 'Use selected account').click();
+  for (const name of ['Yes, use this account', 'My bill is too high', 'Skip reading', 'Continue', 'Use sample statement']) {
+    await button(page, name).click();
+  }
+  await button(page, 'Confirm demo submission').click();
+  await expect(page.getByRole('alert')).toHaveText('Your confirmed draft is ready to retry.');
+  await expect(gatewayFailure).not.toBeChecked();
+  await button(page, 'Retry demo submission').click();
+  await expect(page.getByText('DEMO-2026-0001')).toBeVisible();
+  const log = page.getByRole('list', { name: 'State log' });
+  await expect(log.getByRole('listitem')).toHaveText([
+    'language', 'consent', 'account', 'confirmAccount', 'account', 'confirmAccount', 'problem', 'reading',
+    'billCheck', 'statement', 'review', 'submitting', 'submissionFailed', 'submitting', 'done',
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  expect(await page.evaluate(() => Reflect.get(window, 'recognitionStarts'))).toBe(0);
+});
+
+test('speech can be muted before starting and the tap finish offers a replay', async ({ page }) => {
+  await mockRecognition(page, []);
+  await page.goto('/?demo=1&scripted=1');
+  const mute = button(page, 'Mute speech');
+  await mute.click();
+  await button(page, 'Start in English').click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  for (const name of [
+    'Continue without voice', '1000000001', 'Yes, use this account', 'My bill is too high', 'Skip reading',
+    'Continue', 'Use sample statement', 'Confirm demo submission',
+  ]) await button(page, name).click();
+  const replay = button(page, 'Replay demo reference');
+  await expect(replay).toBeDisabled();
+  expect(await page.evaluate(() => Reflect.get(window, 'spokenPrompts'))).toEqual([]);
+  await mute.click();
+  await replay.click();
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'spokenPrompts'))).toContain('Demo reference DEMO-2026-0001.');
+});
+
 test('voice commands and negative confirmations keep the flow under user control', async ({ page }) => {
   await mockRecognition(page, [
     ['help'], ['repeat'], ['1000000001'], ['no', 'yes'], ['1000000001'], ['yes'],

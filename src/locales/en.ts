@@ -123,7 +123,7 @@ export const en = {
     draft: 'Complaint draft', answers: 'Answers so far',
     voiceControls: 'Voice controls', listening: 'Listening…', processing: 'Processing…', speaking: 'Speaking…',
     heard: 'Heard: {caption}', noOutput: 'Spoken prompts are unavailable. Follow the text on screen.',
-    startMic: 'Start microphone', stopMic: 'Stop microphone', repeat: 'Repeat', mute: 'Mute speech',
+    startMic: 'Start microphone', stopMic: 'Stop microphone', repeat: 'Repeat', replay: 'Replay demo reference', mute: 'Mute speech',
   },
   feedback: {
     denied: 'Microphone access was denied.',

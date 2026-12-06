@@ -94,8 +94,7 @@ export class WebSpeechInput implements SpeechInput {
   }
 }
 
-const englishScript: Record<AnswerType, string> = {
-  account: 'one zero zero zero zero zero zero zero zero one',
+const englishScript: Record<Exclude<AnswerType, 'account'>, string> = {
   yesNo: 'yes',
   category: 'the bill is too high',
   reading: 'skip',
@@ -105,12 +104,17 @@ const englishScript: Record<AnswerType, string> = {
   command: 'help',
 };
 
-function scriptedTranscript(lang: Lang, expect: AnswerType) {
+const englishDigits = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+function scriptedTranscript(lang: Lang, expect: AnswerType, account: string) {
   const grammar = speechFor(lang);
+  if (expect === 'account') {
+    const digits = 'digits' in grammar ? grammar.digits : englishDigits;
+    return [...account].map((digit) => digits[Number(digit)]).join(' ');
+  }
   if (lang === defaultLang || !('digits' in grammar)) return englishScript[expect];
   const locale = locales[lang];
-  const script: Record<AnswerType, string> = {
-    account: [...'1000000001'].map((digit) => grammar.digits[Number(digit)]).join(' '),
+  const script: Record<Exclude<AnswerType, 'account'>, string> = {
     yesNo: grammar.yes[0],
     category: grammar.categories.high_bill[0],
     reading: grammar.commands.skip[0],
@@ -125,9 +129,9 @@ function scriptedTranscript(lang: Lang, expect: AnswerType) {
 export class ScriptedInput implements SpeechInput {
   private cancel?: () => void;
 
-  listen({ lang, expect, onCaption, onProcessing }: ListenOptions): Promise<Heard> {
+  listen({ lang, expect, onCaption, onProcessing }: ListenOptions, account = '1000000001'): Promise<Heard> {
     this.stop();
-    const transcript = scriptedTranscript(lang, expect);
+    const transcript = scriptedTranscript(lang, expect, account);
     return new Promise((resolve) => {
       const captionTimer = window.setTimeout(() => onCaption?.(transcript.split(' ').slice(0, 2).join(' ')), 120);
       const processingTimer = window.setTimeout(() => onProcessing?.(), 240);

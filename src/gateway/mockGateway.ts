@@ -13,6 +13,10 @@ export class MockGateway implements ComplaintGateway {
     this.failNext = failFirst;
   }
 
+  setSubmissionFailure(fail: boolean) {
+    this.failNext = fail;
+  }
+
   async submit(draft: ComplaintDraft) {
     if (!draft.confirmedAt) throw new Error('A confirmed draft is required.');
 

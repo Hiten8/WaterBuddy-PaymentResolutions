@@ -48,7 +48,8 @@
     color: #0b5466;
   }
 
-  input,
+  input:not([type="checkbox"]),
+  select,
   textarea {
     @apply w-full rounded-xl border px-4 py-3;
     min-height: 56px;
@@ -158,9 +159,15 @@
 
   .reference { letter-spacing: .04em; }
   .voice-controls { @apply grid w-full gap-3 border-t pt-4; border-color: #d4dee5; }
-  .voice-feedback { @apply grid gap-2; }
-  .voice-feedback p:empty { display: none; }
+  .voice-feedback p:not(:empty) { margin-block-end: .5rem; }
   .voice-mic[data-active="true"] { background: #753539; border-color: #753539; }
+  p[role="alert"] {
+    @apply w-full rounded-lg border px-4 py-3;
+    color: #812c29;
+    background: #fff2ee;
+    border-color: #ae5750;
+  }
+  [aria-invalid="true"] { border-color: #ae5750; }
   .number-pad { width: 100%; }
   .number-pad summary { padding-block: .75rem; cursor: pointer; }
   .number-pad output { display: block; margin-block: .5rem; }
@@ -208,10 +215,31 @@
   .progress-answers { @apply mt-6 border-t pt-5; border-color: #648297; }
   .progress-answers dl { @apply mt-3 grid gap-3; }
   .progress-answers dt { color: #c6e0e8; font-size: 1rem; }
+
+  .demo-panel {
+    @apply mb-5 rounded-xl border bg-white px-4;
+    border-color: #9eb2c1;
+  }
+  .demo-panel summary {
+    @apply py-3 font-semibold;
+    min-height: 56px;
+    cursor: pointer;
+  }
+  .demo-panel summary:hover { color: #0b5466; }
+  .demo-panel-body { @apply grid justify-items-start gap-3 pb-4; }
+  .demo-panel-body select { max-width: 24rem; }
+  .demo-panel-body h2 { font-weight: 750; }
+  .demo-panel-body ol { @apply list-decimal pl-8; }
+  .demo-toggle {
+    @apply flex items-center gap-3;
+    min-height: 56px;
+  }
+  .demo-toggle input { width: 1.25rem; height: 1.25rem; flex-shrink: 0; accent-color: #0e5864; }
 }
 
 @media (max-width: 767px) {
-  .page-with-mic { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  html:has(.page-with-mic) { scroll-padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
+  .page-with-mic { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
   .voice-mic {
     position: fixed;
     z-index: 1;

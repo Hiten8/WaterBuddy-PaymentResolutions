@@ -140,6 +140,31 @@ test('checks a supplied meter reading and lets the user go back from review', as
   await expect(page.getByText('DEMO-2026-0001')).toHaveCount(0);
 });
 
+test('invalid reading and statement errors are associated with the fields and allow correction', async ({ page }) => {
+  await page.goto('/');
+  for (const label of ['Start in English', 'Continue without voice', '1000000002', 'Yes, use this account', 'The meter reading is wrong']) {
+    await button(page, label).click();
+  }
+  const reading = page.getByLabel('Sample meter reading (optional)');
+  await reading.fill('12.5');
+  await button(page, 'Use reading').click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a valid whole number.');
+  await expect(reading).toHaveAttribute('aria-invalid', 'true');
+  await expect(reading).toHaveAccessibleDescription('Enter a valid whole number.');
+  await reading.fill('5150');
+  await button(page, 'Use reading').click();
+  await button(page, 'Continue').click();
+
+  const statement = page.getByLabel('Your own words');
+  await button(page, 'Use my statement').click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a statement or use the sample statement.');
+  await expect(statement).toHaveAttribute('aria-invalid', 'true');
+  await expect(statement).toHaveAccessibleDescription('Enter a statement or use the sample statement.');
+  await statement.fill('Please check the sample meter reading.');
+  await button(page, 'Use my statement').click();
+  await expect(page.getByRole('heading', { name: 'Review your complaint' })).toBeVisible();
+});
+
 test('stops the billing flow when the statement reports an electrical hazard', async ({ page }) => {
   await page.goto('/');
   await toBillCheck(page, '1000000001');

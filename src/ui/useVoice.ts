@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { ConversationState, Lang } from '../conversation/reducer';
 import { expectations, interpretVoice, promptFor, voiceErrors, type VoiceAction } from '../conversation/voiceTurn';
 import { defaultLang, locales, type VoicePromptKey } from '../locales';
@@ -16,10 +16,12 @@ export function useVoice(
   safety: boolean,
   scripted: boolean,
   onAction: (action: VoiceAction) => void,
+  sampleAccount?: string,
+  denyMicrophone = false,
 ) {
   const [webInput] = useState(() => new WebSpeechInput());
   const [scriptedInput] = useState(() => new ScriptedInput());
-  const [output] = useState(() => new BrowserSpeechOutput(!scripted));
+  const output = useMemo(() => new BrowserSpeechOutput(!scripted), [scripted]);
   const [muted, setMuted] = useState(false);
   const [missingOutput, setMissingOutput] = useState<Lang>();
   const [unsupported, setUnsupported] = useState<Lang[]>([]);
@@ -75,7 +77,7 @@ export function useVoice(
 
     const id = operation.current;
     setTurn((current) => ({ ...current, phase: 'listening', caption: '', message: '' }));
-    void input.listen({
+    const options: Parameters<ScriptedInput['listen']>[0] = {
       lang, expect,
       onCaption: (caption) => {
         if (id === operation.current) setTurn((current) => ({ ...current, caption }));
@@ -83,7 +85,10 @@ export function useVoice(
       onProcessing: () => {
         if (id === operation.current) setTurn((current) => ({ ...current, phase: 'processing' }));
       },
-    }).then((heard) => {
+    };
+    const response = denyMicrophone ? Promise.resolve({ error: 'not-allowed' }) :
+      scripted ? scriptedInput.listen(options, sampleAccount) : webInput.listen(options);
+    void response.then((heard) => {
       if (id !== operation.current) return;
       setTurn((current) => ({ ...current, phase: 'idle' }));
       if ('error' in heard) {
@@ -104,6 +109,8 @@ export function useVoice(
       } else {
         onAction(action);
       }
+    }, () => {
+      if (id === operation.current) fail('unavailable');
     });
   }
 
@@ -124,7 +131,8 @@ export function useVoice(
   const onKeyboard = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === 'Escape') stop();
     if (event.code !== 'Space' || event.repeat || event.defaultPrevented || !canListen) return;
-    if (event.target instanceof HTMLElement && event.target.closest('button, input, select, textarea, a, [contenteditable]')) return;
+    if (event.target instanceof HTMLElement &&
+        event.target.closest('button, input, select, textarea, a, summary, [contenteditable], [role="button"]')) return;
     event.preventDefault();
     toggleMic();
   });
