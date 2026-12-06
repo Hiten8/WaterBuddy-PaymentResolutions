@@ -1,4 +1,5 @@
 import type { Lang } from '../conversation/reducer';
+import { defaultLang, locales, speechFor } from '../locales';
 
 export type AnswerType = 'account' | 'yesNo' | 'category' | 'reading' | 'statement' | 'command' | 'continue' | 'retry';
 export type Heard = { alternatives: string[] } | { error: string };
@@ -93,7 +94,7 @@ export class WebSpeechInput implements SpeechInput {
   }
 }
 
-const script: Record<AnswerType, string> = {
+const englishScript: Record<AnswerType, string> = {
   account: 'one zero zero zero zero zero zero zero zero one',
   yesNo: 'yes',
   category: 'the bill is too high',
@@ -104,12 +105,29 @@ const script: Record<AnswerType, string> = {
   command: 'help',
 };
 
+function scriptedTranscript(lang: Lang, expect: AnswerType) {
+  const grammar = speechFor(lang);
+  if (lang === defaultLang || !('digits' in grammar)) return englishScript[expect];
+  const locale = locales[lang];
+  const script: Record<AnswerType, string> = {
+    account: [...'1000000001'].map((digit) => grammar.digits[Number(digit)]).join(' '),
+    yesNo: grammar.yes[0],
+    category: grammar.categories.high_bill[0],
+    reading: grammar.commands.skip[0],
+    continue: grammar.commands.continue[0],
+    statement: locale.categories.high_bill.statement,
+    retry: grammar.commands.retry[0],
+    command: grammar.commands.help[0],
+  };
+  return script[expect];
+}
+
 export class ScriptedInput implements SpeechInput {
   private cancel?: () => void;
 
-  listen({ expect, onCaption, onProcessing }: ListenOptions): Promise<Heard> {
+  listen({ lang, expect, onCaption, onProcessing }: ListenOptions): Promise<Heard> {
     this.stop();
-    const transcript = script[expect];
+    const transcript = scriptedTranscript(lang, expect);
     return new Promise((resolve) => {
       const captionTimer = window.setTimeout(() => onCaption?.(transcript.split(' ').slice(0, 2).join(' ')), 120);
       const processingTimer = window.setTimeout(() => onProcessing?.(), 240);

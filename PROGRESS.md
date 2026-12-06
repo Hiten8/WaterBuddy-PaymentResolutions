@@ -12,10 +12,13 @@
 - Implemented M3 English voice input and read-back, with captions, voice commands, explicit tap consent and tap fallback. Browser-managed recognition may process microphone audio remotely after consent.
 - Open `/?demo=1&scripted=1` and choose **Use scripted voice** to demo without microphone access. The scripted flow reached `DEMO-2026-0001` without requests to another origin.
 - `npm test` passed 32 unit tests and 12 Playwright tests, including microphone denial, two unrecognised answers, and explicit spoken confirmation. `npm run build` passed.
+- Implemented M4 Kannada and Hindi screens, spoken prompts, and scripted answers. The parsers accept native numerals, spoken digits, number words, confirmations, and issue categories. Account confirmation reads each digit aloud. When spoken prompts or recognition are unavailable, users can finish the demo with localized text and tap or keyboard controls.
+- `npm test` passed 59 unit tests and 16 Playwright tests, including the complete scripted flows and missing-voice fallback in Kannada and Hindi. `npm run build` passed.
 
 ## Pending
 - M3 sign-off requires a manual desktop Chrome run using the live microphone.
-- M4–M5 remain pending.
+- Kannada and Hindi prompts and speech word lists still need native-speaker review.
+- M5 remains pending.
 
 ## Known issues
 - None identified in automated checks.

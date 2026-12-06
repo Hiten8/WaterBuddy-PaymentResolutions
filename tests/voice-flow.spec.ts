@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { locales } from '../src/locales';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const mic = (page: Page) => button(page, 'Start microphone');
@@ -6,8 +7,8 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { name, 
 
 type Utterance = string[] | { error: string };
 
-async function mockRecognition(page: Page, utterances: Utterance[]) {
-  await page.addInitScript((responses) => {
+async function mockRecognition(page: Page, utterances: Utterance[], voices = ['en-IN']) {
+  await page.addInitScript(({ responses, languages }) => {
     let started = 0;
     const prompts: string[] = [];
     Object.defineProperties(window, {
@@ -19,7 +20,7 @@ async function mockRecognition(page: Page, utterances: Utterance[]) {
         constructor(text: string) { this.text = text; }
       } },
       speechSynthesis: { value: {
-        getVoices: () => [{ lang: 'en-IN', localService: true }],
+        getVoices: () => languages.map((lang) => ({ lang, localService: true })),
         cancel() {},
         speak(utterance: SpeechSynthesisUtterance) {
           prompts.push(utterance.text);
@@ -54,7 +55,7 @@ async function mockRecognition(page: Page, utterances: Utterance[]) {
         abort() { window.clearTimeout(this.timer); }
       } },
     });
-  }, utterances);
+  }, { responses: utterances, languages: voices });
 }
 
 async function start(page: Page, name = 'Allow voice') {
@@ -164,3 +165,70 @@ test('two unrecognised answers switch that question to tap input', async ({ page
   await expect(heading(page, 'Is this the right account?')).toBeVisible();
   await expect(mic(page)).toBeVisible();
 });
+
+for (const [lang, readback] of [
+  ['kn-IN', 'ನಾನು ಕೇಳಿದ್ದು ಒಂದು, ಸೊನ್ನೆ, ಸೊನ್ನೆ, ಸೊನ್ನೆ, ಸೊನ್ನೆ, ಸೊನ್ನೆ, ಸೊನ್ನೆ, ಸೊನ್ನೆ, ಸೊನ್ನೆ, ಒಂದು.'],
+  ['hi-IN', 'मैंने सुना एक, शून्य, शून्य, शून्य, शून्य, शून्य, शून्य, शून्य, शून्य, एक।'],
+] as const) {
+  const { name, ui, title, categories, feedback } = locales[lang];
+
+  test(`${lang} scripted flow reads the account digit by digit and submits after confirmation`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const outside: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.origin !== new URL(baseURL!).origin) outside.push(url.href);
+    });
+    await mockRecognition(page, [], [lang]);
+    await page.goto('/?demo=1&scripted=1');
+    await button(page, name).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'spokenPrompts'))).toContain(name);
+    await button(page, ui.useScripted).click();
+    const microphone = button(page, ui.startMic);
+    await microphone.click();
+    await expect(heading(page, title.confirmAccount)).toBeVisible();
+    await expect(page.locator('.number')).toHaveText('1000000001');
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'spokenPrompts'))).toContain(readback);
+    for (const step of ['problem', 'reading', 'billCheck', 'statement', 'review'] as const) {
+      await microphone.click();
+      await expect(heading(page, title[step])).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    }
+    await expect(page.locator('main .statement')).toHaveText(categories.high_bill.statement);
+    await expect(page.getByText('DEMO-2026-0001')).toHaveCount(0);
+    await microphone.click();
+    await expect(page.getByText('DEMO-2026-0001')).toBeVisible();
+    expect(await page.evaluate(() => Reflect.get(window, 'recognitionStarts'))).toBe(0);
+    expect(outside).toEqual([]);
+  });
+
+  test(`${lang} uses localized text and tap controls when the device has no matching voice`, async ({ page }) => {
+    await mockRecognition(page, [{ error: 'language-not-supported' }]);
+    await page.goto('/');
+    await button(page, name).click();
+    await expect(page.getByText(ui.noOutput, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => Reflect.get(window, 'spokenPrompts'))).toEqual([]);
+    await button(page, ui.allowVoice).click();
+    await button(page, ui.startMic).click();
+    await expect(page.getByText(`${feedback.unsupported} ${feedback.tap}`, { exact: true })).toBeVisible();
+    await expect(button(page, ui.startMic)).toHaveCount(0);
+    const pad = page.locator('details');
+    await pad.getByText(ui.accountPad).click();
+    for (const digit of '1000000001') await button(page, digit).click();
+    await button(page, ui.useNumber).click();
+    await expect(heading(page, title.confirmAccount)).toBeVisible();
+    await expect(button(page, ui.startMic)).toHaveCount(0);
+    await button(page, ui.yesAccount).click();
+    await button(page, categories.high_bill.label).click();
+    await page.getByLabel(ui.readingLabel).fill(lang === 'hi-IN' ? '१२३' : '೧೨೩');
+    await button(page, ui.useReading).click();
+    await expect(heading(page, title.billCheck)).toBeVisible();
+    await button(page, ui.continue).click();
+    await button(page, ui.useSample).click();
+    await expect(page.locator('main .draft')).toContainText('123');
+    await button(page, ui.submit).click();
+    await expect(page.getByText('DEMO-2026-0001')).toBeVisible();
+    expect((await page.evaluate(() => Reflect.get(window, 'recognitionOptions')))[0]).toEqual([lang, false, true, 3]);
+  });
+}

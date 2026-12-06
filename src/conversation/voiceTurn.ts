@@ -1,13 +1,12 @@
 import { findSampleAccount } from '../data/sampleAccounts';
-import { diagnosisReasons, editableLabels, type VoicePromptKey } from '../locales/en';
-import { normalize, parseCategory, parseDigits, parseYesNo } from '../nlu/english';
+import { complaintSummary, defaultLang, isHazard, locales, speechFor, spokenDigits, type Locale, type VoicePromptKey } from '../locales';
+import { normalizeAnswer } from '../nlu/localized';
 import type { AnswerType } from '../voice/input';
 import type { ConversationEvent, ConversationState, EditableAnswer } from './reducer';
 
 type Command = 'repeat' | 'go back' | 'start over' | 'help' | 'stop' | 'change' | 'hazard';
 export type VoiceAction = ConversationEvent | { command: Command };
 
-export const hazard = /\b(?:sparks?|sparking|(?:fallen|downed) (?:power lines?|wires?)|shocks?|shocked|electrocut(?:ed|ion))\b/i;
 export const expectations: Partial<Record<ConversationState['step'], AnswerType>> = {
   account: 'account',
   confirmAccount: 'yesNo',
@@ -20,15 +19,18 @@ export const expectations: Partial<Record<ConversationState['step'], AnswerType>
   submissionFailed: 'retry',
   done: 'command',
 };
-const commands = new Set(['repeat', 'go back', 'start over', 'help', 'stop']);
-const changeTargets = Object.entries(editableLabels) as [EditableAnswer, string][];
+const commands = ['repeat', 'go back', 'start over', 'help', 'stop'] as const;
 
 export function interpretVoice(state: ConversationState, alternatives: string[], confirmedAt: string): VoiceAction | undefined {
   const primary = alternatives[0];
   if (!primary?.trim()) return;
-  if (hazard.test(primary)) return { command: 'hazard' };
-  const answer = normalize(primary);
-  if (commands.has(answer)) return { command: answer as Command };
+  const lang = state.answers.language ?? defaultLang;
+  if (isHazard(primary, lang)) return { command: 'hazard' };
+  const { parseDigits, parseYesNo, parseCategory, commands: phrases } = speechFor(lang);
+  const answer = normalizeAnswer(primary);
+  const matches = (options: string[]) => options.some((phrase) => normalizeAnswer(phrase) === answer);
+  const command = commands.find((candidate) => matches(phrases[candidate]));
+  if (command) return { command };
 
   switch (state.step) {
     case 'account': {
@@ -47,19 +49,21 @@ export function interpretVoice(state: ConversationState, alternatives: string[],
       break;
     }
     case 'reading': {
-      if (['skip', 'skip reading', 'skip the reading'].includes(answer)) return { type: 'enterReading', reading: 'skip' };
+      if (matches(phrases.skip)) return { type: 'enterReading', reading: 'skip' };
       const digits = alternatives.map(parseDigits).find((value) => value !== undefined && Number.isSafeInteger(Number(value)));
       if (digits !== undefined) return { type: 'enterReading', reading: Number(digits) };
       break;
     }
     case 'billCheck':
-      if (['continue', 'next'].includes(answer)) return { type: 'continueBillCheck' };
+      if (matches(phrases.continue)) return { type: 'continueBillCheck' };
       break;
     case 'statement':
       return { type: 'enterStatement', statement: primary };
     case 'review': {
-      if (answer === 'change') return { command: 'change' };
-      const target = changeTargets.find(([key, label]) => answer === `change ${key}` || answer === `change ${label.toLowerCase()}`);
+      if (matches(phrases.change)) return { command: 'change' };
+      const targets = Object.entries(locales[lang].editableLabels) as [EditableAnswer, string][];
+      const target = targets.find(([key, label]) => phrases.change.some((verb) =>
+        matches([lang === defaultLang ? `${verb} ${key}` : `${label} ${verb}`, `${verb} ${label}`])));
       if (target) return { type: 'change', answer: target[0] };
       const confirmation = parseYesNo(primary);
       if (confirmation === 'yes') return { type: 'confirmReview', answer: 'yes', confirmedAt };
@@ -67,29 +71,31 @@ export function interpretVoice(state: ConversationState, alternatives: string[],
       break;
     }
     case 'submissionFailed':
-      if (answer === 'retry') return { type: 'retrySubmission' };
+      if (matches(phrases.retry)) return { type: 'retrySubmission' };
       break;
   }
 }
 
 export function promptFor(state: ConversationState, safety: boolean): { key: VoicePromptKey; vars: Record<string, string> } | undefined {
   if (safety) return { key: 'safety', vars: {} };
+  const lang = state.answers.language ?? defaultLang;
+  const locale = locales[lang];
   switch (state.step) {
     case 'language':
       return;
     case 'confirmAccount':
-      return { key: state.step, vars: { digits: state.candidate.id.split('').join(', ') } };
+      return { key: state.step, vars: { digits: spokenDigits(state.candidate.id, lang) } };
     case 'billCheck': {
       const { currentAmount, averageAmount, kind, protestEstimate } = state.diagnosis;
       return { key: state.step, vars: {
         current: String(currentAmount), average: String(averageAmount),
-        reason: diagnosisReasons[kind], deposit: String(protestEstimate.amount),
-        estimateNote: protestEstimate.unconfirmed ? 'The deposit estimate is unconfirmed. Ask the billing office to confirm it.' : '',
+        reason: locale.diagnosisReasons[kind], deposit: String(protestEstimate.amount),
+        estimateNote: protestEstimate.unconfirmed ? locale.feedback.estimate : '',
       } };
     }
     case 'review':
       return { key: state.step, vars: {
-        summary: state.preview.summaryEnglish, statement: state.preview.userStatement,
+        summary: complaintSummary(state.preview, true), statement: state.preview.userStatement,
       } };
     case 'done':
       return { key: state.step, vars: { reference: state.reference } };
@@ -98,13 +104,13 @@ export function promptFor(state: ConversationState, safety: boolean): { key: Voi
   }
 }
 
-export const voiceErrors: Record<string, string> = {
-  'not-allowed': 'Microphone access was denied.',
-  'service-not-allowed': 'The browser blocked microphone access.',
-  'audio-capture': 'The browser could not access a microphone.',
-  'language-not-supported': 'Voice input in English is unavailable in this browser.',
-  unavailable: 'Voice input is unavailable in this browser.',
-  network: 'The browser’s speech service could not connect.',
-  'no-speech': 'I didn’t hear anything.',
-  unclear: 'I didn’t understand that answer.',
+export const voiceErrors: Partial<Record<string, keyof Locale['feedback']>> = {
+  'not-allowed': 'denied',
+  'service-not-allowed': 'blocked',
+  'audio-capture': 'noMic',
+  'language-not-supported': 'unsupported',
+  unavailable: 'unavailable',
+  network: 'network',
+  'no-speech': 'noSpeech',
+  unclear: 'unclear',
 };

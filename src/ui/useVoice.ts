@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { ConversationState } from '../conversation/reducer';
+import type { ConversationState, Lang } from '../conversation/reducer';
 import { expectations, interpretVoice, promptFor, voiceErrors, type VoiceAction } from '../conversation/voiceTurn';
-import type { VoicePromptKey } from '../locales/en';
+import { defaultLang, locales, type VoicePromptKey } from '../locales';
 import { ScriptedInput, WebSpeechInput } from '../voice/input';
 import { BrowserSpeechOutput } from '../voice/output';
 
@@ -21,16 +21,19 @@ export function useVoice(
   const [scriptedInput] = useState(() => new ScriptedInput());
   const [output] = useState(() => new BrowserSpeechOutput(!scripted));
   const [muted, setMuted] = useState(false);
-  const [noOutput, setNoOutput] = useState(false);
+  const [missingOutput, setMissingOutput] = useState<Lang>();
+  const [unsupported, setUnsupported] = useState<Lang[]>([]);
   const [turn, setTurn] = useState(emptyTurn);
   const operation = useRef(0);
   const input = scripted ? scriptedInput : webInput;
   const enabled = state.answers.voiceConsent === true;
   const screen = safety ? 'safety' : state.step;
   const expect = safety ? undefined : expectations[state.step];
-  const canListen = enabled && Boolean(expect) && turn.failures < 2;
+  const lang = state.answers.language ?? defaultLang;
+  const { feedback } = locales[lang];
+  const unavailable = unsupported.includes(lang);
+  const canListen = enabled && !unavailable && Boolean(expect) && turn.failures < 2;
   const prompt = screen === 'consent' && scripted ? { key: 'scriptedConsent' as const, vars: {} } : promptFor(state, safety);
-  const lang = state.answers.language ?? 'en-IN';
 
   function stop() {
     operation.current++;
@@ -39,7 +42,7 @@ export function useVoice(
     setTurn((current) => current.phase === 'idle' ? current : { ...current, phase: 'idle' });
   }
 
-  function speak({ key, vars }: Prompt) {
+  function speak({ key, vars }: Prompt, language = lang) {
     if (muted) return;
     stop();
     const id = operation.current;
@@ -47,9 +50,9 @@ export function useVoice(
     const finished = (played: boolean) => {
       if (id !== operation.current) return;
       setTurn((current) => ({ ...current, phase: 'idle' }));
-      setNoOutput(!played);
+      setMissingOutput(played ? undefined : language);
     };
-    void output.say(key, vars, lang).then(finished, () => finished(false));
+    void output.say(key, vars, language).then(finished, () => finished(false));
   }
 
   function announce(key: VoicePromptKey, message: string, failures = turn.failures) {
@@ -59,8 +62,9 @@ export function useVoice(
 
   function fail(error: string) {
     const failures = permanentErrors.includes(error) ? 2 : turn.failures + 1;
-    const next = failures >= 2 ? 'Use the buttons or keyboard for this question.' : 'Try the microphone again or use the buttons.';
-    announce('retryVoice', `${voiceErrors[error] ?? 'Voice input failed.'} ${next}`, failures);
+    if (error === 'language-not-supported') setUnsupported((current) => [...current, lang]);
+    const next = failures >= 2 ? feedback.tap : feedback.tryAgain;
+    announce('retryVoice', `${feedback[voiceErrors[error] ?? 'failed']} ${next}`, failures);
   }
 
   function toggleMic() {
@@ -92,11 +96,11 @@ export function useVoice(
       } else if ('command' in action && action.command === 'repeat') {
         if (prompt) speak(prompt);
       } else if ('command' in action && action.command === 'help') {
-        announce('help', 'Answer the question aloud or use the buttons. Say repeat, go back, start over, or stop.');
+        announce('help', feedback.help);
       } else if ('command' in action && action.command === 'stop') {
         stop();
       } else if ('type' in action && action.type === 'confirmReview' && action.answer === 'no') {
-        announce('help', 'Submission cancelled. Choose Change to edit, or confirm when you’re ready.');
+        announce('help', feedback.cancelled);
       } else {
         onAction(action);
       }
@@ -109,7 +113,7 @@ export function useVoice(
     setTurn(emptyTurn);
     if (enabled && prompt) speak(prompt);
   });
-  useEffect(() => { enterScreen(); }, [screen, enabled]);
+  useEffect(() => { enterScreen(); }, [screen, enabled, lang]);
 
   useEffect(() => () => {
     operation.current++;
@@ -131,12 +135,15 @@ export function useVoice(
   }, []);
 
   return {
-    turn, enabled, canListen, muted, noOutput, prompt,
-    available: scripted || webInput.available,
+    turn, enabled, canListen, muted, noOutput: missingOutput === lang, prompt, unavailable,
+    available: scripted || (webInput.available && !unavailable),
     stop, toggleMic,
-    announceConsent: () => {
+    announceConsent: (language: Lang = lang, name = false) => {
       setTurn(emptyTurn);
-      speak({ key: scripted ? 'scriptedConsent' : 'consent', vars: {} });
+      speak({
+        key: scripted ? 'scriptedConsent' : 'consent',
+        vars: name ? { languageName: locales[language].name } : {},
+      }, language);
     },
     repeat: () => { if (prompt) speak(prompt); },
     toggleMute: () => {
