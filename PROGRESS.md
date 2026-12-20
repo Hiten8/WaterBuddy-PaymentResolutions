@@ -18,6 +18,8 @@
 - M5 polish is complete. Added localized form errors linked to their fields, mute before the first prompt, live caption announcements, and replay of the demo reference. The `?demo=1` panel offers a sample account picker, scripted voice, simulated microphone denial and submission failure, and a screen-transition log.
 - Added `README.md` with setup, the scripted walkthrough, recovery steps, and known limits. The full suite passed 59 unit tests and 19 Playwright tests, including the plan acceptance checks. `npm run build` passed. Playwright ran on port 4174 because port 4173 was occupied.
 
+- Refreshed the visual design with a local bill illustration, larger language choices, labeled icons and clearer progress indicators. The complaint flow and test files are unchanged. All 59 unit tests and 19 Playwright tests passed, and the production build succeeded.
+
 ## Pending
 - Live voice testing for Kannada and Hindi is pending. Both languages have passed automated scripted and fallback tests.
 - Kannada and Hindi prompts and speech word lists still need native-speaker review.
