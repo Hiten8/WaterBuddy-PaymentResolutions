@@ -26,6 +26,24 @@ const stepIndex: Record<ConversationState['step'], number> = {
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
 const editableAnswers = Object.keys(locales[defaultLang].editableLabels) as EditableAnswer[];
 
+const icons = {
+  bolt: 'M14 2 4 14h7l-1 8 10-12h-7z',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M11 11h1v6m-1 0h2M12 7v.2',
+  arrow: 'M4 12h16m-7-7 7 7-7 7',
+  sound: 'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+  muted: 'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6',
+  repeat: 'M3 4v6h6M3 10a9 9 0 1 1 1 7',
+  progress: 'M4 17v-4m7 4V8m7 9V3',
+};
+
+function Icon({ name }: { name: keyof typeof icons }) {
+  return <svg aria-hidden="true" className={`icon icon-${name}`} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d={icons[name]} />
+  </svg>;
+}
+
 function Helpline({ message, label }: { message: string; label: string }) {
   const [before, after] = message.split('{link}');
   return <>{before}<a href="tel:1912">{label}</a>{after}</>;
@@ -77,7 +95,7 @@ function Progress({ state, locale }: { state: ConversationState; locale: Locale 
   const { account, category, reportedReading, statement } = state.answers;
   return (
     <aside className="progress">
-      <h2>{ui.progress}</h2>
+      <h2><Icon name="progress" />{ui.progress}</h2>
       <ol aria-label={ui.progressSteps}>
         {steps.map((label, index) => (
           <li key={label} aria-current={index === current ? 'step' : undefined} data-complete={index < current}>
@@ -126,7 +144,9 @@ export function App({ gateway, demo }: { gateway: ComplaintGateway; demo?: DemoO
   const { categories, editableLabels, name, steps, title, ui, voiceConsent, voiceHints } = locale;
   const voice = useVoice(state, safety, scripted, handleVoice, demoAccount, denyMicrophone);
   const micActive = voice.turn.phase === 'listening' || voice.turn.phase === 'processing';
-  const muteButton = <button type="button" onClick={voice.toggleMute} aria-pressed={voice.muted}>{ui.mute}</button>;
+  const muteButton = <button type="button" onClick={voice.toggleMute} aria-pressed={voice.muted}>
+    <Icon name={voice.muted ? 'muted' : 'sound'} />{ui.mute}
+  </button>;
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -212,15 +232,16 @@ export function App({ gateway, demo }: { gateway: ComplaintGateway; demo?: DemoO
       content = (
         <>
           <p>{ui.introduction}</p>
-          <div className="choices">
-            <button type="button" className="primary" onClick={() => dispatch({ type: 'chooseLanguage', language: 'en-IN' })}>Start in English</button>
-            <div className="languages">
-              {(Object.keys(locales) as Lang[]).filter((language) => language !== defaultLang).map((language) => (
-                <button key={language} type="button" lang={language} onClick={() => dispatch({ type: 'chooseLanguage', language })}>
-                  {locales[language].name}
-                </button>
-              ))}
-            </div>
+          <div className="choices languages">
+            <button type="button" className="primary" onClick={() => dispatch({ type: 'chooseLanguage', language: 'en-IN' })}>
+              <span aria-hidden="true">A</span>Start in English<Icon name="arrow" />
+            </button>
+            {(Object.keys(locales) as Lang[]).filter((language) => language !== defaultLang).map((language) => (
+              <button key={language} type="button" lang={language} onClick={() => dispatch({ type: 'chooseLanguage', language })}>
+                <span aria-hidden="true">{language === 'hi-IN' ? 'अ' : 'ಅ'}</span>
+                {locales[language].name}<Icon name="arrow" />
+              </button>
+            ))}
           </div>
           {muteButton}
         </>
@@ -372,12 +393,12 @@ export function App({ gateway, demo }: { gateway: ComplaintGateway; demo?: DemoO
     <>
       <header className="site-header">
         <div className="header-inner">
-          <span className="brand">{ui.brand}</span>
-          <span className="mode">{name} · {voice.enabled && !voice.unavailable ? (scripted ? ui.scriptedMode : ui.voiceMode) : ui.tapMode}</span>
+          <span className="brand"><Icon name="bolt" />{ui.brand}</span>
+          <span className="mode"><Icon name="globe" />{name} · {voice.enabled && !voice.unavailable ? (scripted ? ui.scriptedMode : ui.voiceMode) : ui.tapMode}</span>
         </div>
       </header>
       <div className={voice.canListen ? 'page page-with-mic' : 'page'}>
-        <div className="demo-notice">{ui.demo}</div>
+        <div className="demo-notice"><Icon name="info" />{ui.demo}</div>
         {demo && (
           <DemoPanel step={step} account={demoAccount} onAccountChange={setDemoAccount}
             onUseAccount={step === 'account' ? () => dispatch({ type: 'enterAccount', id: demoAccount }) : undefined}
@@ -389,8 +410,11 @@ export function App({ gateway, demo }: { gateway: ComplaintGateway; demo?: DemoO
             }} />
         )}
         <div className="layout">
-          <main className="card" aria-labelledby="question">
-            {step !== 'safety' && <p className="step">{formatText(ui.step, { current: stepIndex[state.step] + 1, total: steps.length })}</p>}
+          <main className="card" data-step={step} aria-labelledby="question">
+            {step !== 'safety' && <p className="step">{formatText(ui.step, { current: stepIndex[state.step] + 1, total: steps.length })}
+              <span aria-hidden="true">{steps.map((label, index) =>
+                <i key={label} data-filled={index <= stepIndex[state.step]} />)}</span>
+            </p>}
             <h1 id="question" ref={heading} tabIndex={-1}>{title[step]}</h1>
             {safety ? (
               <>
@@ -418,7 +442,7 @@ export function App({ gateway, demo }: { gateway: ComplaintGateway; demo?: DemoO
                       <span aria-hidden="true">{micActive ? '■' : '●'}</span> {micActive ? ui.stopMic : ui.startMic}
                     </button>
                   )}
-                  <button type="button" onClick={voice.repeat} disabled={voice.muted}>{step === 'done' ? ui.replay : ui.repeat}</button>
+                  <button type="button" onClick={voice.repeat} disabled={voice.muted}><Icon name="repeat" />{step === 'done' ? ui.replay : ui.repeat}</button>
                   {muteButton}
                 </div>
               </section>
@@ -428,7 +452,7 @@ export function App({ gateway, demo }: { gateway: ComplaintGateway; demo?: DemoO
               <button type="button" className="back" onClick={() => {
                 setChanging(false);
                 dispatch({ type: 'goBack' });
-              }}>{ui.back}</button>
+              }}><Icon name="arrow" />{ui.back}</button>
             )}
           </main>
           {!safety && <Progress state={state} locale={locale} />}
